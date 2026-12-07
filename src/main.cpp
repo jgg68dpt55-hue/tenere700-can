@@ -215,6 +215,36 @@ static void cmdTable() {
 }
 
 // ---------------------------------------------------------------------------
+// Startmeldung
+// ---------------------------------------------------------------------------
+
+// Zeigt beim Start, was die Firmware tatsaechlich konfiguriert hat: Pins,
+// Bitrate und TWAI-Modus. Damit laesst sich am Motorrad in einer Sekunde
+// pruefen, ob Platinenbelegung und Kabel zusammenpassen.
+static void printStartupInfo() {
+  const uint32_t alternative =
+      (bitrate == BITRATE_DEFAULT) ? BITRATE_ALTERNATIVE : BITRATE_DEFAULT;
+
+  Serial.println();
+  Serial.println("=== Yamaha Tenere 700 (Euro 4, 4-Pin) CAN-Diagnose ===");
+  Serial.println("ESP32-C3 SuperMini + Adafruit CAN Pal (TJA1051T/3), ISO 15765-4");
+  Serial.println();
+
+  Serial.printf("  Pins     CTX/TX = GPIO%d  ->  CAN Pal TX (TXD)\n", PIN_CAN_TX);
+  Serial.printf("           CRX/RX = GPIO%d  <-  CAN Pal RX (RXD)\n", PIN_CAN_RX);
+  Serial.printf("  Bitrate  %lu kbit/s aktiv   (Taste 6 -> %lu kbit/s)\n",
+                (unsigned long)(bitrate / 1000),
+                (unsigned long)(alternative / 1000));
+  Serial.println("  TWAI     listen-only als Startmodus, Treiber startet mit dem");
+  Serial.println("           ersten Befehl ([1]); [2]-[5] schalten auf normal,");
+  Serial.println("           dann sendet die Firmware ihre OBD-Anfragen.");
+  Serial.println();
+  Serial.println("  Stecker  weiss, 4-polig: 1=CAN-L  2=CAN-H  3=+12 V  4=GND");
+  Serial.println("  CAN Pal  Termination OFF, SLNT an GND, Vcc an 3V3");
+  Serial.println();
+}
+
+// ---------------------------------------------------------------------------
 // Arduino
 // ---------------------------------------------------------------------------
 
@@ -223,9 +253,7 @@ void setup() {
   const uint32_t t0 = millis();
   while (!Serial && millis() - t0 < 2000) delay(10);
 
-  Serial.println();
-  Serial.println("=== Yamaha Tenere 700 (Euro 4, 4-Pin) CAN-Diagnose ===");
-  Serial.println("ESP32-C3 + SN65HVD230, ISO 15765-4");
+  printStartupInfo();
   printMenu();
 }
 
