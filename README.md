@@ -8,9 +8,9 @@ IDs mitschneiden, OBD-II-Livedaten, Fehlercodes lesen und löschen.
 
 | Teil | Anmerkung |
 |---|---|
-| ESP32-C3 (DevKitM-1 o. ä.) | TWAI-Controller ist im Chip, kein MCP2515 nötig |
-| SN65HVD230 oder TJA1051T/3 | 3,3-V-Transceiver, nicht den 5-V-MCP2515-Bausatz nehmen |
-| Buck 12 V → 3,3 V | z. B. MP1584; Linearregler wird bei 12 V zu heiß |
+| ESP32-C3 SuperMini | TWAI-Controller ist im Chip, kein MCP2515 nötig |
+| Adafruit CAN Pal (#5708, TJA1051T/3) | 5-V-Ladungspumpe für die Busseite, Vcc = 3,3 V reicht |
+| Buck 12 V → 5 V | z. B. MP1584, speist den 5V-Pin des SuperMini; dessen LDO macht die 3,3 V |
 | Adapterkabel „Yamaha 4 Pin → offene Enden" | oder OBD-Buchse zum Selbstbelegen |
 | Sicherung 0,5 A + Verpolschutz | Motorradelektrik ist rau |
 
@@ -20,22 +20,32 @@ Der Stecker sitzt unter der Fahrersitzbank beim Sicherungskasten.
 Zündung an, dann zwischen Pin 3 und Pin 4 messen: dort müssen ~12 V liegen.
 
 ```
-T7-Stecker (weiß, 4-polig)      SN65HVD230        ESP32-C3
-  Pin 1  CAN-L  ───────────────  CANL
-  Pin 2  CAN-H  ───────────────  CANH
-  Pin 3  +12 V  ── Buck ──────── 3V3 ────────────── 3V3
-  Pin 4  GND    ──────────────── GND ────────────── GND
-                                 CTX ────────────── GPIO4
-                                 CRX ────────────── GPIO3
+T7-Stecker (weiß, 4-polig)    Adafruit CAN Pal        ESP32-C3 SuperMini
+  Pin 1  CAN-L  ─────────────  L   (Klemme)
+  Pin 2  CAN-H  ─────────────  H   (Klemme)
+  Pin 3  +12 V  ─ Buck 5 V ──  5V ───────────────────  5V
+  Pin 4  GND    ─────────────  GND ──────────────────  GND
+                               Vcc ──────────────────  3V3
+                               TX  ──────────────────  GPIO21
+                               RX  ──────────────────  GPIO20
+                               SLNT ── GND
+                               Termination-Schalter: OFF
 ```
+
+Die mittlere Klemme des CAN Pal ist GND und bleibt frei — die Masse
+kommt über den 4-poligen Stecker.
 
 **Regeln**
 
 - Masse zuerst, dann CAN, dann 12 V. Nie bei laufendem Motor umstecken.
-- **Keinen 120-Ω-Abschlusswiderstand** ergänzen. Der Bus ist an ECU und
-  Tacho bereits beidseitig terminiert; ein dritter Terminator stört.
-  Bei MCP2515-Modulen muss das verbaute 120 Ω ausgelötet werden.
-- Falls der Transceiver einen `Rs`-Pin hat: auf GND legen (kein Standby).
+- **Terminations-Schalter am CAN Pal auf OFF.** Der Bus ist an ECU und
+  Tacho bereits beidseitig terminiert; der zweite 120 Ω am Breakout würde
+  ihn überdämpfen. (SN65HVD230-Breakouts haben gar keinen Terminator,
+  bei MCP2515-Modulen muss das verbaute 120 Ω ausgelötet werden.)
+- **SLNT auf GND** legen. Offen wäre ebenfalls Normalbetrieb, ein auf GND
+  gelegter Eingang ist aber unempfindlich gegen Einstreuungen.
+- **Vcc an 3V3**, nicht an 5 V. Der TJA1051T/3 verträgt 3–5 V, und die
+  5 V für die Busseite erzeugt der CAN Pal selbst per Ladungspumpe.
 - CAN-H und CAN-L vertauscht ist unkritisch (differentielle Leitung) —
   im Fehlerfall einfach tauschen.
 
@@ -49,6 +59,11 @@ pio device monitor      # Konsole, 115200
 
 Arduino-IDE-Nutzer: `src/*.cpp` + `include/*.h` in einen Sketch-Ordner
 kopieren, Board „ESP32C3 Dev Module", USB CDC on Boot aktivieren.
+
+Der SuperMini hat nur natives USB (GPIO18/19), `Serial` läuft deshalb
+über USB-CDC, und GPIO20/21 sind für CAN frei. Zum Flashen gilt: USB
+einstecken, bei Bedarf BOOT halten — der UART-Header bleibt unbenutzt,
+sonst müsste der CAN Pal abgezogen werden.
 
 ## Bedienung
 
